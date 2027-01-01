@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="description" content="Dumpling Catcher is a cozy 2D browser game: wander four hand-painted zones, bump into squishy dumplings to catch them, and fill each quota to unlock the next trail.">
+  <meta name="theme-color" content="#2f5138">
+  <title>Dumpling Catcher — A Cozy 2D Catching Game</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='36' r='24' fill='%23fff0d9' stroke='%232d2a26' stroke-width='4'/%3E%3Cpath d='M13 32c7-12 31-12 38 0' fill='none' stroke='%232d2a26' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='24' cy='39' r='2.6' fill='%232d2a26'/%3E%3Ccircle cx='40' cy='39' r='2.6' fill='%232d2a26'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <canvas id="game-canvas" role="img" aria-label="Illustrated dumpling valley game world. Use the on-screen controls or keyboard to play.">Your browser needs canvas support to play Dumpling Catcher.</canvas>
+
+  <noscript>
+    <div class="noscript-card">
+      <h1>Dumpling Catcher needs JavaScript</h1>
+      <p>Please enable JavaScript in your browser to wander the valley and catch squishy dumplings.</p>
+    </div>
+  </noscript>
+
+  <!-- ===================================================================== -->
+  <!-- HUD                                                                    -->
+  <!-- ===================================================================== -->
+  <header id="hud" class="hud" hidden>
+    <div class="hud-card">
+      <p class="hud-eyebrow">
+        <span id="hud-zone-step">Zone 1 of 4</span>
+        <span class="hud-dot" aria-hidden="true">·</span>
+        <span id="hud-total">0 caught overall</span>
+      </p>
+      <h2 id="hud-zone-name" class="hud-zone-name">Steaming Meadow</h2>
+
+      <div class="quota-row">
+        <div id="quota-progress" class="quota-progress" role="progressbar" aria-label="Zone catch quota" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" aria-valuetext="0 of 8 dumplings caught">
+          <div id="quota-fill" class="quota-fill"></div>
+        </div>
+        <span id="quota-text" class="quota-text">0 / 8</span>
+      </div>
+
+      <p id="zone-goal" class="zone-goal">Catch 8 more to unlock Bamboo Grove.</p>
+
+      <p class="hud-discovered-row">
+        <span class="hud-discovered-label">Pantry discovered</span>
+        <strong id="hud-discovered">0 / 11</strong>
+      </p>
+    </div>
+
+    <div class="hud-actions" role="group" aria-label="Game menu and settings">
+      <button id="btn-help" class="icon-btn" type="button" aria-label="How to play" title="How to play">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M9.4 9.2a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.1-2.6 3.8"/>
+          <circle cx="12" cy="17.2" r=".9" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+      <button id="btn-sound" class="icon-btn" type="button" aria-label="Mute sound" aria-pressed="false" title="Sound: on — click to mute">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z"/>
+          <path class="sound-waves" d="M15.6 9a4.2 4.2 0 0 1 0 6"/>
+          <path class="sound-waves" d="M18.2 6.6a7.8 7.8 0 0 1 0 10.8"/>
+          <path class="sound-off-mark" d="M16 9.5l5 5m0-5l-5 5"/>
+        </svg>
+      </button>
+      <button id="btn-motion" class="icon-btn" type="button" aria-label="Turn on gentle motion" aria-pressed="false" title="Gentle motion: off">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 8.5h9.2a2.8 2.8 0 1 0-2.7-3.6"/>
+          <path d="M4 12.5h14.2a2.9 2.9 0 1 1-2.8 3.7"/>
+          <path d="M4 16.5h6.8a2.3 2.3 0 1 1-2.2 3"/>
+        </svg>
+      </button>
+      <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P or Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M8.2 5.5v13" stroke-width="2.8"/>
+          <path d="M15.8 5.5v13" stroke-width="2.8"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- Unlock banner                                                          -->
+  <!-- ===================================================================== -->
+  <div id="unlock-banner" class="unlock-banner" role="status" aria-live="polite" hidden>
+    <span class="unlock-banner-spark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false">
+        <path d="M12 2.8l2.3 6.1 6.1 2.3-6.1 2.3L12 19.6l-2.3-6.1L3.6 11.2l6.1-2.3z" fill="#f2b84b" stroke="#2d2a26" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+    </span>
+    <div class="unlock-banner-copy">
+      <p class="unlock-banner-label">New zone unlocked</p>
+      <strong id="unlock-banner-zone"></strong>
+      <p id="unlock-banner-sub" class="unlock-banner-sub"></p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- Toast stack                                                            -->
+  <!-- ===================================================================== -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- ===================================================================== -->
+  <!-- Touch joystick                                                         -->
+  <!-- ===================================================================== -->
+  <div id="touch-controls" class="touch-controls" hidden>
+    <div id="joystick-base" class="joystick-base" aria-hidden="true">
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+    <p class="touch-hint">Drag to move</p>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- Title screen                                                           -->
+  <!-- ===================================================================== -->
+  <section id="title-screen" class="screen title-screen" aria-labelledby="game-title">
+    <div class="title-shell">
+      <div class="title-hero">
+        <div class="title-brand">
+          <div class="brand-badge" aria-hidden="true">
+            <svg class="brand-dumpling" viewBox="0 0 120 120" focusable="false">
+              <ellipse cx="60" cy="105" rx="40" ry="6.5" fill="#2d2a26" opacity=".12"/>
+              <g fill="none" stroke="#c0793f" stroke-width="4" stroke-linecap="round" opacity=".85">
+                <path d="M46 29c-5-5 5-9 0-15"/>
+                <path d="M62 26c-5-5 5-9 0-15"/>
+                <path d="M77 30c-5-5 5-9 0-15"/>
+              </g>
+              <path d="M18 87c0-28 17-47 42-47s42 19 42 47c0 8-5 13-13 13H31c-8 0-13-5-13-13z" fill="#fff0d9" stroke="#2d2a26" stroke-width="4.5" stroke-linejoin="round"/>
+              <path d="M27 96c10-6 56-6 66 0" fill="none" stroke="#e7b985" stroke-width="3.2" stroke-linecap="round"/>
+              <g fill="none" stroke="#b97d4e" stroke-width="3.2" stroke-linecap="round">
+                <path d="M60 41c-2 7-9 12-18 16"/>
+                <path d="M60 41c2 7 9 12 18 16"/>
+                <path d="M60 41v14"/>
+                <path d="M60 41c-8 4-22 10-30 24"/>
+                <path d="M60 41c8 4 22 10 30 24"/>
+              </g>
+              <circle cx="45" cy="74" r="4" fill="#2d2a26"/>
+              <circle cx="75" cy="74" r="4" fill="#2d2a26"/>
+              <circle cx="46.3" cy="72.6" r="1.3" fill="#fffaf0"/>
+              <circle cx="76.3" cy="72.6" r="1.3" fill="#fffaf0"/>
+              <ellipse cx="36" cy="82" rx="5.5" ry="3.4" fill="#f39b96" opacity=".8"/>
+              <ellipse cx="84" cy="82" rx="5.5" ry="3.4" fill="#f39b96" opacity=".8"/>
+              <path d="M55 81c2.5 3.5 7.5 3.5 10 0" fill="none" stroke="#2d2a26" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="title-copy">
+            <p class="eyebrow">A cozy bump-and-catch adventure</p>
+            <h1 id="game-title" class="game-title">
+              <span class="title-dumpling">Dumpling</span>
+              <span class="title-catcher">Catcher</span>
+            </h1>
+          </div>
+        </div>
+
+        <p class="title-lede">Wander sun-warmed meadows, hushed bamboo groves, and moonlit water in search of soft, squishy dumplings. One gentle bump is all it takes to scoop one up.</p>
+
+        <div class="title-actions">
+          <button id="btn-play" class="btn btn-primary btn-large" type="button">Start Catching</button>
+          <button id="btn-how" class="btn btn-secondary btn-large" type="button">How to Play</button>
+        </div>
+
+        <p id="title-progress-note" class="title-progress-note">4 zones · 11 dumpling varieties · progress autosaves in this browser</p>
+
+        <div class="title-controls">
+          <div class="key-hints" aria-label="Keyboard controls">
+            <span class="key-hint"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> or arrows to move</span>
+            <span class="key-hint"><span class="keys"><kbd>P</kbd> <kbd>Esc</kbd></span> pause</span>
+            <span class="key-hint"><span class="keys"><kbd>M</kbd></span> mute</span>
+          </div>
+          <p class="touch-note">On touch: drag the joystick at the bottom left to move. Bump into dumplings to catch them!</p>
+        </div>
+      </div>
+
+      <aside class="title-trail" aria-label="Dumpling trail zones">
+        <div class="trail-head">
+          <p class="eyebrow">The trail ahead</p>
+          <h2 class="trail-title">Four cozy zones</h2>
+          <p class="trail-desc">Fill each zone's quota to open the way to the next.</p>
+        </div>
+        <div id="title-zone-list" class="zone-list"></div>
+        <p class="trail-foot">Every zone has a special dumpling. If one hasn't been around for a while, the valley sends one your way.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- Complete screen                                                        -->
+  <!-- ===================================================================== -->
+  <section id="complete-screen" class="screen complete-screen" hidden>
+    <div class="modal-card complete-card" role="dialog" aria-modal="true" aria-labelledby="complete-title" aria-describedby="complete-desc">
+      <p class="eyebrow">Every trail explored</p>
+      <h2 id="complete-title" class="modal-title">Dumpling Keeper!</h2>
+      <p id="complete-desc" class="modal-lede">You filled every quota and wandered all four zones. The whole valley is cozier for it — and the dumplings are still out there, bouncing about.</p>
+      <div id="complete-stats" class="complete-stats"></div>
+      <div class="modal-actions">
+        <button id="btn-continue-exploring" class="btn btn-primary" type="button">Keep Exploring</button>
+        <button id="btn-complete-title" class="btn btn-secondary" type="button">Back to Title</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- Pause screen                                                           -->
+  <!-- ===================================================================== -->
+  <section id="pause-screen" class="screen pause-screen" hidden>
+    <div class="modal-card pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <p class="eyebrow">Take a little breather</p>
+      <h2 id="pause-title" class="modal-title">Paused</h2>
+      <p id="pause-zone-summary" class="pause-summary"></p>
+
+      <div class="pause-actions">
+        <button id="btn-resume" class="btn btn-primary btn-large" type="button">Resume Catching</button>
+        <button id="btn-pause-how" class="btn btn-secondary" type="button">How to Play</button>
+
+        <div class="pause-settings" role="group" aria-label="Settings">
+          <button id="btn-pause-sound" class="btn btn-ghost" type="button" aria-pressed="false">Sound: On</button>
+          <button id="btn-pause-motion" class="btn btn-ghost" type="button" aria-pressed="false">Gentle motion: Off</button>
+        </div>
+
+        <div class="pause-footer">
+          <button id="btn-back-title" class="btn btn-link" type="button">Back to Title</button>
+          <button id="btn-reset-open" class="btn btn-link btn-link-danger" type="button">Reset Progress</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- How to play modal                                                      -->
+  <!-- ===================================================================== -->
+  <div id="how-modal" class="modal-backdrop" hidden>
+    <div class="modal-card how-card" role="dialog" aria-modal="true" aria-labelledby="how-title">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Field guide</p>
+          <h2 id="how-title" class="modal-title">How to Play</h2>
+        </div>
+        <button id="btn-how-close" class="icon-btn modal-close" type="button" aria-label="Close how to play" title="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6L6 18"/>
+          </svg>
+        </button>
+      </header>
+
+      <ol class="how-list">
+        <li>
+          <div>
+            <h3>Move at your own pace</h3>
+            <p>Stroll with <strong>WASD</strong> or the <strong>arrow keys</strong>. On a phone or tablet, drag the joystick in the bottom-left corner.</p>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>Bump to squish-catch</h3>
+            <p>Simply walk into a dumpling. No buttons to mash — each catch pops in a puff of stars and returns to the valley a moment later.</p>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>Read their little moods</h3>
+            <p>Some mosey, bounce, or zigzag. <strong>Skittish</strong> dumplings dash away, then need a breather. <strong>Orbiters</strong> circle a spot, and <strong>spicy dashers</strong> wind up before bolting.</p>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>Fill each zone's quota</h3>
+            <p>Watch the quota bar in the top-left. When it's full, the gate on the right glows open — head through to reach the next zone.</p>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>Complete the pantry</h3>
+            <p>There are 11 varieties across four zones. Rare golden treats are worth the chase, and every zone eventually sends out its special dumpling if it's been missing.</p>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>Pause and make yourself comfy</h3>
+            <p>Press <strong>P</strong> or <strong>Esc</strong> (or the pause button) for sound, gentle motion, and reset options. Progress saves automatically as you catch.</p>
+          </div>
+        </li>
+      </ol>
+
+      <footer class="modal-foot">
+        <button id="btn-how-done" class="btn btn-primary" type="button">Got it — let's catch!</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- Reset confirmation modal                                               -->
+  <!-- ===================================================================== -->
+  <div id="reset-confirm" class="modal-backdrop" hidden>
+    <div class="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="reset-title" aria-describedby="reset-desc">
+      <p class="eyebrow">Start fresh</p>
+      <h2 id="reset-title" class="modal-title">Reset all progress?</h2>
+      <p id="reset-desc" class="modal-lede">This clears every caught dumpling, discovered variety, and unlocked zone. Your sound and gentle-motion settings stay the same. This can't be undone.</p>
+      <div class="modal-actions">
+        <button id="btn-reset-cancel" class="btn btn-secondary" type="button">Keep My Progress</button>
+        <button id="btn-reset-confirm" class="btn btn-danger" type="button">Reset Everything</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

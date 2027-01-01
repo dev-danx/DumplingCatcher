@@ -1,0 +1,10 @@
+{
+  "name": "dumpling-catcher",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A cozy 2D browser game about catching squishy dumplings across themed zones.",
+  "scripts": {
+    "test": "node --test"
+  }
+}
